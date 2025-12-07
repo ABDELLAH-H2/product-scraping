@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Product Scraper</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>🛒 Product Scraper</h1>
+        <p class="subtitle">Extract product data to CSV</p>
+      </header>
+
+      <main>
+        <button id="scrapeButton" class="scrape-btn">
+          <span class="btn-icon">📦</span>
+          <span class="btn-text">Scrape Products</span>
+        </button>
+
+        <div id="status" class="status"></div>
+
+        <div id="results" class="results hidden">
+          <span id="productCount">0</span> products found
+        </div>
+      </main>
+
+      <footer>
+        <p class="hint">
+          Click the button to scrape products from the current page
+        </p>
+      </footer>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

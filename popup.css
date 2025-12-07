@@ -1,0 +1,144 @@
+/* Product Scraper Popup Styles */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  min-width: 280px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.container {
+  padding: 20px;
+}
+
+header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+h1 {
+  color: #ffffff;
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.subtitle {
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.85rem;
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+
+.scrape-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 24px;
+  border: none;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #667eea;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+.scrape-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.scrape-btn:active {
+  transform: translateY(0);
+}
+
+.scrape-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.scrape-btn.loading .btn-text {
+  display: none;
+}
+
+.scrape-btn.loading::after {
+  content: "Scraping...";
+}
+
+.btn-icon {
+  font-size: 1.2rem;
+}
+
+.status {
+  min-height: 20px;
+  text-align: center;
+  font-size: 0.9rem;
+  color: #ffffff;
+}
+
+.status.error {
+  color: #ff6b6b;
+}
+
+.status.success {
+  color: #69db7c;
+}
+
+.results {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 10px 20px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.results.hidden {
+  display: none;
+}
+
+#productCount {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+footer {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.hint {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.75rem;
+}
+
+/* Animation for loading state */
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.scrape-btn.loading {
+  animation: pulse 1.5s ease-in-out infinite;
+}
