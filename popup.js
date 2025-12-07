@@ -1,6 +1,6 @@
 /**
  * Product Scraper - Popup Script
- * Handles button click and communication between content script and background
+ * Handles scraping images + product info and download
  */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -9,168 +9,137 @@ document.addEventListener("DOMContentLoaded", () => {
   const resultsDiv = document.getElementById("results");
   const productCount = document.getElementById("productCount");
 
-  /**
-   * Update status message with styling
-   * @param {string} message - Status message
-   * @param {string} type - 'success', 'error', or empty
-   */
   function updateStatus(message, type = "") {
     statusDiv.textContent = message;
     statusDiv.className = "status";
-    if (type) {
-      statusDiv.classList.add(type);
-    }
+    if (type) statusDiv.classList.add(type);
   }
 
-  /**
-   * Show/update results count
-   * @param {number} count - Number of products found
-   */
   function showResults(count) {
     productCount.textContent = count;
     resultsDiv.classList.remove("hidden");
   }
 
-  /**
-   * Hide results
-   */
   function hideResults() {
     resultsDiv.classList.add("hidden");
   }
 
-  /**
-   * Handle scrape button click
-   */
+  function resetButton() {
+    scrapeButton.disabled = false;
+    scrapeButton.classList.remove("loading");
+  }
+
   scrapeButton.addEventListener("click", async () => {
-    // Disable button and show loading state
     scrapeButton.disabled = true;
     scrapeButton.classList.add("loading");
-    updateStatus("Scanning page for products...");
+    updateStatus("Scanning page...");
     hideResults();
 
     try {
-      // Get the current active tab
       const [tab] = await chrome.tabs.query({
         active: true,
         currentWindow: true,
       });
 
-      if (!tab) {
-        throw new Error("No active tab found");
-      }
+      if (!tab) throw new Error("No active tab found");
 
-      // Check if we can access this tab
       if (
         tab.url.startsWith("chrome://") ||
         tab.url.startsWith("chrome-extension://")
       ) {
-        throw new Error("Cannot scrape Chrome internal pages");
+        throw new Error("Cannot access Chrome pages");
       }
 
-      // Send message to content script to scrape products
       chrome.tabs.sendMessage(
         tab.id,
-        { action: "scrapeProducts" },
-        (response) => {
+        { action: "getProductData" },
+        async (response) => {
           if (chrome.runtime.lastError) {
-            // Content script might not be loaded, try injecting it
-            updateStatus("Injecting scraper...", "");
+            updateStatus("Injecting scraper...");
 
-            chrome.scripting
-              .executeScript({
+            try {
+              await chrome.scripting.executeScript({
                 target: { tabId: tab.id },
                 files: ["content.js"],
-              })
-              .then(() => {
-                // Retry after injection
-                setTimeout(() => {
-                  chrome.tabs.sendMessage(
-                    tab.id,
-                    { action: "scrapeProducts" },
-                    handleScrapeResponse
-                  );
-                }, 100);
-              })
-              .catch((error) => {
-                handleError(error);
               });
+
+              setTimeout(() => {
+                chrome.tabs.sendMessage(
+                  tab.id,
+                  { action: "getProductData" },
+                  handleResponse
+                );
+              }, 200);
+            } catch (error) {
+              updateStatus(`Error: ${error.message}`, "error");
+              resetButton();
+            }
             return;
           }
 
-          handleScrapeResponse(response);
+          handleResponse(response);
         }
       );
     } catch (error) {
-      handleError(error);
+      updateStatus(`Error: ${error.message}`, "error");
+      resetButton();
     }
   });
 
-  /**
-   * Handle scrape response from content script
-   * @param {Object} response - Response from content script
-   */
-  function handleScrapeResponse(response) {
-    if (!response) {
-      handleError(new Error("No response from page"));
+  function handleResponse(response) {
+    if (!response || !response.success) {
+      updateStatus("No response from page", "error");
+      resetButton();
       return;
     }
 
-    if (!response.success) {
-      handleError(new Error(response.error || "Scraping failed"));
-      return;
-    }
+    const { imageUrls, category, description, pageTitle } = response;
 
-    const products = response.data;
-
-    if (!products || products.length === 0) {
-      updateStatus("No products found. Check selectors.", "error");
+    if ((!imageUrls || imageUrls.length === 0) && !category && !description) {
+      updateStatus("No product data found", "error");
       showResults(0);
       resetButton();
       return;
     }
 
-    // Show products found
-    showResults(products.length);
-    updateStatus("Generating CSV...", "");
+    showResults(imageUrls?.length || 0);
+    updateStatus(`Downloading ${imageUrls?.length || 0} images + info...`);
 
-    // Send data to background script for CSV creation
+    const folderName =
+      pageTitle
+        .replace(/[^a-zA-Z0-9 ]/g, "")
+        .replace(/\s+/g, "_")
+        .substring(0, 50) || "product";
+
     chrome.runtime.sendMessage(
       {
-        action: "downloadCSV",
-        data: products,
+        action: "downloadAll",
+        data: {
+          imageUrls: imageUrls || [],
+          category: category || "",
+          description: description || "",
+          folderName: folderName,
+        },
       },
       (downloadResponse) => {
         if (chrome.runtime.lastError) {
-          handleError(chrome.runtime.lastError);
+          updateStatus(`Error: ${chrome.runtime.lastError.message}`, "error");
+          resetButton();
           return;
         }
 
         if (downloadResponse && downloadResponse.success) {
-          updateStatus("✓ CSV downloaded!", "success");
+          let msg = `✓ ${downloadResponse.downloaded} images + CSV`;
+          if (downloadResponse.failed > 0) {
+            msg += ` (${downloadResponse.failed} failed)`;
+          }
+          updateStatus(msg, "success");
         } else {
-          updateStatus("Download initiated", "success");
+          updateStatus(downloadResponse?.error || "Download failed", "error");
         }
 
         resetButton();
       }
     );
-  }
-
-  /**
-   * Handle errors
-   * @param {Error} error - Error object
-   */
-  function handleError(error) {
-    console.error("[Product Scraper]", error);
-    updateStatus(error.message || "An error occurred", "error");
-    resetButton();
-  }
-
-  /**
-   * Reset button state
-   */
-  function resetButton() {
-    scrapeButton.disabled = false;
-    scrapeButton.classList.remove("loading");
   }
 });
